@@ -71,6 +71,20 @@ public class ElectricityPushButon : IModApi
     // ####################################################################
     // ####################################################################
 
+    [HarmonyPatch(typeof(PowerTrigger), "ResetTrigger")]
+    public class PowerTrigger_ResetTrigger
+    {
+        static bool Prefix(PowerTrigger __instance)
+        {
+            if (!(__instance is PowerPushButton button)) return true;
+            button.ResetPushButton();
+            return false;
+        }
+    }
+
+    // ####################################################################
+    // ####################################################################
+
     // Resets duration when triggered again
     [HarmonyPatch(typeof(PowerTrigger))]
     [HarmonyPatch("set_IsTriggered")]

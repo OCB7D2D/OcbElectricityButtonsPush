@@ -32,6 +32,7 @@ Simply [download here from GitHub][1] and put into your Mods folder:
 
 ### Unreleased
 
+- Reset latched push button circuits correctly
 - Fix alignment of saved push button records
 - Avoid refreshing trigger durations when triggers are cleared
 - Update compatibility for 7 Days to Die V3.4

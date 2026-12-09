@@ -78,6 +78,17 @@ public class PowerPushButton : PowerTrigger
     // ####################################################################
     // ####################################################################
 
+    public void ResetPushButton()
+    {
+        var root = GetCurcuitRoot();
+        root.delayStartTime = -1f;
+        root.powerTime = -1f;
+        root.isTriggered = root.lastTriggered = root.isActive = false;
+        root.DisableVisualState();
+        root.HandleDisconnectChildren();
+        root.SendHasLocalChangesToRoot();
+    }
+
     public void EnableVisualState() => GetCurcuitRoot().UpdateVisualState(true);
     public void DisableVisualState() => GetCurcuitRoot().UpdateVisualState(false);
 

@@ -150,7 +150,7 @@ public class BlockButtonPush : BlockPowered
             }
             else
             {
-                ElectricityPushButon.TriggerPushButton(position);
+                ElectricityPushButon.TriggerPushButton(world, position);
             }
         }
         else if (cmd == "options")

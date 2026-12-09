@@ -17,10 +17,9 @@ public class ElectricityPushButon : IModApi
     // ####################################################################
     // ####################################################################
 
-    public static void TriggerPushButton(Vector3i position)
+    public static void TriggerPushButton(WorldBase world, Vector3i position)
     {
-        var te = GameManager.Instance.World.GetTileEntity(position);
-        // var item = PowerManager.Instance.GetPowerItemByWorldPos(position);
+        var te = world.GetTileEntity(position);
         if (te is TileEntityPoweredTrigger trigger)
         {
             if (trigger.PowerItem is PowerPushButton btn)

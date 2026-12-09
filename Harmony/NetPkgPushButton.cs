@@ -1,8 +1,12 @@
-﻿public class NetPkgPushButton : NetPackage
+﻿using UnityEngine;
+
+public class NetPkgPushButton : NetPackage
 {
 
     // ####################################################################
     // ####################################################################
+
+    public override NetPackageDirection PackageDirection => NetPackageDirection.ToServer;
 
     public Vector3i blockPos;
 
@@ -20,7 +24,28 @@
 
     public override void ProcessPackage(World _world, GameManager _callbacks)
     {
-        ElectricityPushButon.TriggerPushButton(blockPos);
+        if (_world == null || _callbacks == null || !ConnectionManager.Instance.IsServer ||
+            Sender == null || !Sender.bAttachedToEntity ||
+            !(_world.GetEntity(Sender.entityId) is EntityPlayer player) || player.IsDead())
+        {
+            Log.Warning("Rejected push button request without an active server player.");
+            return;
+        }
+        var block = _world.GetBlock(blockPos).Block as BlockButtonPush;
+        var playerData = _callbacks.persistentPlayers.GetPlayerDataFromEntityID(Sender.entityId);
+        if (block == null || playerData == null || !_world.CanPlaceBlockAt(blockPos, playerData))
+        {
+            Log.Warning("Rejected push button request at {0} from entity {1}.", blockPos, Sender.entityId);
+            return;
+        }
+        // Allow for player height, block size, and network position interpolation.
+        float range = Mathf.Sqrt(block.GetActivationDistanceSq()) + 3f;
+        if ((player.position - blockPos.ToVector3Center()).sqrMagnitude > range * range)
+        {
+            Log.Warning("Rejected out-of-range push button request at {0} from entity {1}.", blockPos, Sender.entityId);
+            return;
+        }
+        ElectricityPushButon.TriggerPushButton(_world, blockPos);
     }
 
     // ####################################################################

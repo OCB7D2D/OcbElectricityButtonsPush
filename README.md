@@ -32,6 +32,7 @@ Simply [download here from GitHub][1] and put into your Mods folder:
 
 ### Unreleased
 
+- Prevent unpowered triggers from activating when switched on
 - Validate multiplayer push button presses on the server
 - Reset latched push button circuits correctly
 - Fix alignment of saved push button records

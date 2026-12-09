@@ -91,7 +91,7 @@ public class ElectricityPushButon : IModApi
     {
         static void Postfix(PowerTrigger __instance, bool value)
         {
-            if (value && __instance.TriggerType != PowerTrigger.TriggerTypes.Switch &&
+            if (value && __instance.IsPowered && __instance.TriggerType != PowerTrigger.TriggerTypes.Switch &&
                 __instance.delayStartTime == -1f)
             {
                 __instance.isActive = true;

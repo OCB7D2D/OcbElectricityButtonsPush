@@ -39,19 +39,41 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
         if (ConnectionManager.Instance.IsServer)
         {
             var pwr = GetPowerItem() as PowerPushButton;
-            var te = pwr.GetCurcuitRoot().TileEntity;
-            return te as TileEntityButtonPush;
+            return pwr?.GetCurcuitRoot().TileEntity as TileEntityButtonPush;
         }
-        else
+
+        var root = this;
+        var world = GameManager.Instance.World;
+        var visited = new System.Collections.Generic.HashSet<Vector3i>();
+        while (visited.Add(root.ToWorldPos()))
         {
-            var root = this;
-            var world = GameManager.Instance.World;
-            while (world.GetTileEntity(root.GetParent())
-                 is TileEntityButtonPush parent) root = parent;
-            return root;
+            Vector3i position = root.GetParent();
+            if (position.y == -9999) return root;
+            if (world.GetChunkFromWorldPos(position) == null) return null;
+            if (world.GetTileEntity(position) is TileEntityButtonPush parent)
+            {
+                root = parent;
+                continue;
+            }
+            return world.GetBlock(position).Block is BlockButtonPush ? null : root;
         }
+        Log.Warning("Push button circuit has a cyclic parent chain at {0}.", root.ToWorldPos());
+        return null;
     }
     // EO GetCurcuitRoot
+
+    public override bool OnLockRequestServer(int playerId, PooledBinaryReader reader, ushort channel)
+    {
+        var root = GetCurcuitRoot();
+        var world = GameManager.Instance.World;
+        var player = GameManager.Instance.persistentPlayers.GetPlayerDataFromEntityID(playerId);
+        if (root != this || player == null || !world.CanPlaceBlockAt(ToWorldPos(), player))
+        {
+            Log.Warning("Rejected push button options lock at {0} for entity {1}.", ToWorldPos(), playerId);
+            return false;
+        }
+        return base.OnLockRequestServer(playerId, reader, channel);
+    }
 
     // ####################################################################
     // ####################################################################

@@ -156,10 +156,13 @@ public class BlockButtonPush : BlockPowered
         else if (cmd == "options")
         {
             player.AimingGun = false;
-            if (world.GetTileEntity(position) is TileEntityButtonPush te)
+            var te = (world.GetTileEntity(position) as TileEntityButtonPush)?.GetCurcuitRoot();
+            if (te != null) LockManager.Instance.LockRequestLocal(te);
+            else
             {
-                te = te.GetCurcuitRoot(); // get root of circuit
-                if (te != null) LockManager.Instance.LockRequestLocal(te);
+                Log.Warning("Cannot open push button options at {0}: circuit root is unavailable.", position);
+                GameManager.ShowTooltip(player, Localization.Get("ocbPushButtonRootUnavailable"));
+                return false;
             }
         }
         else if (cmd == "take")

@@ -76,9 +76,10 @@ public class ElectricityPushButon : IModApi
     [HarmonyPatch("set_IsTriggered")]
     public class PowerTrigger_SetIsTriggered
     {
-        static void Postfix(PowerTrigger __instance)
+        static void Postfix(PowerTrigger __instance, bool value)
         {
-            if (__instance.TriggerType != PowerTrigger.TriggerTypes.Switch && __instance.delayStartTime == -1f)
+            if (value && __instance.TriggerType != PowerTrigger.TriggerTypes.Switch &&
+                __instance.delayStartTime == -1f)
             {
                 __instance.isActive = true;
                 __instance.SetupDurationTime();

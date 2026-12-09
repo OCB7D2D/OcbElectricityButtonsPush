@@ -147,19 +147,42 @@ public class PowerPushButton : PowerTrigger
     // ####################################################################
     // ####################################################################
 
+    // Persist the state in unused motion-target bits so nested records have a fixed size.
+    private const int SavedStateMarker = 0x60000000;
+    private const int SavedTriggeredFlag = 0x10000000;
+    private const int SavedStateMask = SavedStateMarker | SavedTriggeredFlag;
+
     public override void read(PooledBinaryReader _br, byte _version)
     {
         base.read(_br, _version);
-        if (!IsInstantToggle()) return;
-        isTriggered = _br.ReadBoolean();
+        int target = (int)TargetType;
+        if (TriggerType == TriggerTypes.Motion && (target & SavedStateMarker) == SavedStateMarker)
+        {
+            isTriggered = (target & SavedTriggeredFlag) != 0;
+            TargetType = (TargetTypes)(target & ~SavedStateMask);
+        }
+        else if (IsInstantToggle())
+        {
+            isTriggered = _br.ReadBoolean();
+        }
     }
     // EO read
 
     public override void write(PooledBinaryWriter _bw)
     {
-        base.write(_bw);
-        if (!IsInstantToggle()) return;
-        _bw.Write(isTriggered);
+        if (TriggerType != TriggerTypes.Motion || ((int)TargetType & SavedStateMask) != 0)
+            throw new System.InvalidOperationException("Cannot save push button with unsupported trigger settings.");
+        var target = TargetType;
+        try
+        {
+            TargetType = (TargetTypes)((int)target | SavedStateMarker |
+                (isTriggered ? SavedTriggeredFlag : 0));
+            base.write(_bw);
+        }
+        finally
+        {
+            TargetType = target;
+        }
     }
     // EO write
 

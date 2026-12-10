@@ -76,6 +76,12 @@
     // ####################################################################
     // ####################################################################
 
+    public void Press()
+    {
+        var root = GetCurcuitRoot();
+        root.IsTriggered = root.IsInstantToggle() ? !root.IsTriggered : true;
+    }
+
     public void ResetPushButton()
     {
         var root = GetCurcuitRoot();

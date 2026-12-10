@@ -24,8 +24,7 @@ public class ElectricityPushButon : IModApi
         {
             if (trigger.PowerItem is PowerPushButton btn)
             {
-                var root = btn.GetCurcuitRoot();
-                root.IsTriggered = !root.IsTriggered;
+                btn.Press();
             }
         }
     }

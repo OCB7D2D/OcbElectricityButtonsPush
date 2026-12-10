@@ -38,14 +38,19 @@ public class NetPkgPushButton : NetPackage
             Log.Warning("Rejected push button request at {0} from entity {1}.", blockPos, Sender.entityId);
             return;
         }
-        // Allow for player height, block size, and network position interpolation.
-        float range = Mathf.Sqrt(block.GetActivationDistanceSq()) + 3f;
-        if ((player.position - blockPos.ToVector3Center()).sqrMagnitude > range * range)
+        if (!IsInRange(player, block, blockPos))
         {
             Log.Warning("Rejected out-of-range push button request at {0} from entity {1}.", blockPos, Sender.entityId);
             return;
         }
         ElectricityPushButon.TriggerPushButton(_world, blockPos);
+    }
+
+    public static bool IsInRange(EntityPlayer player, Block block, Vector3i position)
+    {
+        // Allow for player height, block size, and network position interpolation.
+        float range = Mathf.Sqrt(block.GetActivationDistanceSq()) + 3f;
+        return (player.position - position.ToVector3Center()).sqrMagnitude <= range * range;
     }
 
     // ####################################################################

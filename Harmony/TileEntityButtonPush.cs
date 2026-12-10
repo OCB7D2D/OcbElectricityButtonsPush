@@ -90,7 +90,7 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
         var player = GameManager.Instance.persistentPlayers.GetPlayerDataFromEntityID(playerId);
         if (channel != 0 || root != this || player == null ||
             !(world.GetEntity(playerId) is EntityPlayer entity) || entity.IsDead() ||
-            !world.CanPlaceBlockAt(ToWorldPos(), player))
+            !world.CanPlaceBlockAt(ToWorldPos(), player) || !IsNearCircuitButton(world, entity, player))
         {
             Log.Warning("Rejected push button options lock at {0} for entity {1}.", ToWorldPos(), playerId);
             return false;
@@ -116,7 +116,24 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
         var player = GameManager.Instance.persistentPlayers.GetPlayerDataFromEntityID(playerId);
         return editingPlayerId == playerId && GetCurcuitRoot() == this && player != null &&
             world.GetEntity(playerId) is EntityPlayer entity && !entity.IsDead() &&
-            world.CanPlaceBlockAt(ToWorldPos(), player);
+            world.CanPlaceBlockAt(ToWorldPos(), player) && IsNearCircuitButton(world, entity, player);
+    }
+
+    private bool IsNearCircuitButton(World world, EntityPlayer entity, PersistentPlayerData player)
+    {
+        if (!(GetPowerItem() is PowerPushButton root)) return false;
+        var pending = new System.Collections.Generic.Stack<PowerPushButton>();
+        pending.Push(root);
+        while (pending.Count != 0)
+        {
+            var button = pending.Pop();
+            if (world.GetBlock(button.Position).Block is BlockButtonPush block &&
+                world.CanPlaceBlockAt(button.Position, player) &&
+                NetPkgPushButton.IsInRange(entity, block, button.Position)) return true;
+            foreach (var child in button.Children)
+                if (child is PowerPushButton next) pending.Push(next);
+        }
+        return false;
     }
 
     public override void read(PooledBinaryReader reader, StreamModeRead mode)

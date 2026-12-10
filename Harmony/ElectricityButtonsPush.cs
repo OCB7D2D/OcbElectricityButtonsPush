@@ -102,4 +102,79 @@ public class ElectricityPushButon : IModApi
         // ####################################################################
 
     }
+
+    [HarmonyPatch(typeof(NetPackageTileEntity), "ProcessPackage")]
+    public class TileEntityUpdate
+    {
+        static bool Prefix(NetPackageTileEntity __instance, World _world,
+            Vector3i ___teWorldPos, int ___teBlockId, byte ___handle)
+        {
+            if (_world == null || !ConnectionManager.Instance.IsServer ||
+                !(_world.GetTileEntity(___teWorldPos) is TileEntityButtonPush tile) ||
+                _world.GetBlock(___teWorldPos).type != ___teBlockId)
+                return true;
+
+            var sender = __instance.Sender;
+            if (sender != null && sender.bAttachedToEntity && tile.CanEditFromClient(sender.entityId))
+                return true;
+
+            Log.Warning("Rejected push button tile update at {0} without an authorized options lock.", ___teWorldPos);
+            if (sender != null && sender.bAttachedToEntity)
+                ConnectionManager.Instance.SendPackage(NetPackageManager.GetPackage<NetPackageTileEntity>()
+                    .Setup(tile, StreamModeWrite.ToClient, ___handle), true, _attachedToEntityId: sender.entityId);
+            return false;
+        }
+    }
+
+    private static readonly FieldInfo ParentPosition = AccessTools.Field(typeof(TileEntityPowered), "parentPosition");
+
+    private static void SyncButtonParent(TileEntityPowered powered)
+    {
+        if (!ConnectionManager.Instance.IsServer || !(powered is TileEntityButtonPush tile) ||
+            !(tile.GetPowerItem() is PowerPushButton button)) return;
+        Vector3i parent = button.Parent != null ? button.Parent.Position : new Vector3i(-9999, -9999, -9999);
+        if (tile.GetParent() == parent) return;
+        ParentPosition.SetValue(tile, parent);
+        tile.SetModified();
+    }
+
+    [HarmonyPatch(typeof(NetPackageWireActions), "ProcessPackage")]
+    public class WireUpdate
+    {
+        static void Postfix(World _world, Vector3i ___tileEntityPosition,
+            NetPackageWireActions.WireActions ___currentOperation)
+        {
+            if (_world != null && (___currentOperation == NetPackageWireActions.WireActions.SetParent ||
+                ___currentOperation == NetPackageWireActions.WireActions.RemoveParent))
+                SyncButtonParent(_world.GetTileEntity(___tileEntityPosition) as TileEntityPowered);
+        }
+    }
+
+    [HarmonyPatch(typeof(TileEntityPowered), "SetParentWithWireTool")]
+    public class WireSetParent
+    {
+        static void Postfix(TileEntityPowered __instance) => SyncButtonParent(__instance);
+    }
+
+    [HarmonyPatch(typeof(TileEntityPowered), "RemoveParentWithWiringTool")]
+    public class WireRemoveParent
+    {
+        static void Postfix(TileEntityPowered __instance) => SyncButtonParent(__instance);
+    }
+
+    [HarmonyPatch(typeof(XUiC_PowerTriggerOptions), "OnClose")]
+    public class OptionsClose
+    {
+        static void Prefix(XUiC_PowerTriggerOptions __instance)
+        {
+            if (ConnectionManager.Instance.IsClient && !XUiC_CameraWindow.hackyIsOpeningMaximizedWindow &&
+                __instance.TileEntity is TileEntityButtonPush tile)
+                tile.SendClosingOptions();
+        }
+
+        static void Finalizer(XUiC_PowerTriggerOptions __instance)
+        {
+            if (__instance.TileEntity is TileEntityButtonPush tile) tile.FinishClosingOptions();
+        }
+    }
 }

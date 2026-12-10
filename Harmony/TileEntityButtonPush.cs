@@ -62,17 +62,100 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
     }
     // EO GetCurcuitRoot
 
+    private int editingPlayerId = -1;
+    private bool suppressCloseUpdate;
+
+    public void SendClosingOptions()
+    {
+        SetModified();
+        suppressCloseUpdate = true;
+    }
+
+    public void FinishClosingOptions() => suppressCloseUpdate = false;
+
+    public override void setModified()
+    {
+        if (suppressCloseUpdate && ConnectionManager.Instance.IsClient)
+        {
+            suppressCloseUpdate = false;
+            return;
+        }
+        base.setModified();
+    }
+
     public override bool OnLockRequestServer(int playerId, PooledBinaryReader reader, ushort channel)
     {
         var root = GetCurcuitRoot();
         var world = GameManager.Instance.World;
         var player = GameManager.Instance.persistentPlayers.GetPlayerDataFromEntityID(playerId);
-        if (root != this || player == null || !world.CanPlaceBlockAt(ToWorldPos(), player))
+        if (channel != 0 || root != this || player == null ||
+            !(world.GetEntity(playerId) is EntityPlayer entity) || entity.IsDead() ||
+            !world.CanPlaceBlockAt(ToWorldPos(), player))
         {
             Log.Warning("Rejected push button options lock at {0} for entity {1}.", ToWorldPos(), playerId);
             return false;
         }
         return base.OnLockRequestServer(playerId, reader, channel);
+    }
+
+    public override void OnLockResponseServer(int playerId, PooledBinaryWriter writer, ushort channel)
+    {
+        editingPlayerId = playerId;
+        base.OnLockResponseServer(playerId, writer, channel);
+    }
+
+    public override void OnUnlockedServer(int playerId, ushort channel)
+    {
+        if (editingPlayerId == playerId) editingPlayerId = -1;
+        base.OnUnlockedServer(playerId, channel);
+    }
+
+    public bool CanEditFromClient(int playerId)
+    {
+        var world = GameManager.Instance.World;
+        var player = GameManager.Instance.persistentPlayers.GetPlayerDataFromEntityID(playerId);
+        return editingPlayerId == playerId && GetCurcuitRoot() == this && player != null &&
+            world.GetEntity(playerId) is EntityPlayer entity && !entity.IsDead() &&
+            world.CanPlaceBlockAt(ToWorldPos(), player);
+    }
+
+    public override void read(PooledBinaryReader reader, StreamModeRead mode)
+    {
+        if (mode != StreamModeRead.FromClient)
+        {
+            base.read(reader, mode);
+            return;
+        }
+
+        StreamUtils.ReadVector3i(reader);
+        int version = reader.ReadInt32();
+        reader.ReadBoolean();
+        reader.ReadByte();
+        int wireCount = reader.ReadByte();
+        for (int i = 0; i < wireCount; ++i) StreamUtils.ReadVector3i(reader);
+        StreamUtils.ReadVector3i(reader);
+        if (version > 0) { reader.ReadSingle(); reader.ReadSingle(); }
+        if ((PowerTrigger.TriggerTypes)reader.ReadByte() != PowerTrigger.TriggerTypes.Motion)
+        {
+            Log.Warning("Rejected invalid push button trigger type at {0}.", ToWorldPos());
+            return;
+        }
+        PlatformUserIdentifierAbs.FromStream(reader);
+        byte delay = reader.ReadByte();
+        byte duration = reader.ReadByte();
+        bool reset = reader.ReadBoolean();
+        int target = reader.ReadInt32();
+        if (delay > (byte)PowerTrigger.TriggerPowerDelayTypes.FiveSecond ||
+            duration > (byte)PowerTrigger.TriggerPowerDurationTypes.SixtyMinute ||
+            (target & ~15) != 0 || !(GetPowerItem() is PowerPushButton button))
+        {
+            Log.Warning("Rejected invalid push button options at {0}.", ToWorldPos());
+            return;
+        }
+        button.TriggerPowerDelay = (PowerTrigger.TriggerPowerDelayTypes)delay;
+        button.TriggerPowerDuration = (PowerTrigger.TriggerPowerDurationTypes)duration;
+        if (reset) button.ResetPushButton();
+        button.TargetType = (PowerTrigger.TargetTypes)target;
     }
 
     // ####################################################################

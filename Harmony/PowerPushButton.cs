@@ -227,10 +227,7 @@
 
     public override void CheckForActiveChange()
     {
-        // This would allow to also trigger "always" mode
-        // Doesn't make much sense, always means always!?
-        // if (powerTime == -1.0) return;
-        if (powerTime > 0.0) return;
+        if (powerTime != 0.0) return;
         if (!lastTriggered) return;
         if (isTriggered) return;
         isActive = false;

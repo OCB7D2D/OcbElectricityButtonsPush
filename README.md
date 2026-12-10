@@ -32,6 +32,7 @@ Simply [download here from GitHub][1] and put into your Mods folder:
 
 ### Unreleased
 
+- Keep delayed, always-on buttons active after their delay
 - Cancel pending timed button activation when power is lost
 - Keep button indicators synchronized across the circuit
 - Prevent unpowered triggers from activating when switched on

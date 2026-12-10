@@ -1,6 +1,4 @@
-﻿using UnityEngine;
-
-public class PowerPushButton : PowerTrigger
+﻿public class PowerPushButton : PowerTrigger
 {
 
     // ####################################################################
@@ -36,8 +34,8 @@ public class PowerPushButton : PowerTrigger
         {
             if (parentTriggered) return true;
             var root = GetCurcuitRoot();
-            return root.IsInstantToggle() ?
-                root.isTriggered : root.isActive;
+            return root.parentTriggered || (root.IsInstantToggle() ?
+                root.isTriggered : root.isActive);
         }
         // EO IsActive getter
     }
@@ -84,38 +82,27 @@ public class PowerPushButton : PowerTrigger
         root.delayStartTime = -1f;
         root.powerTime = -1f;
         root.isTriggered = root.lastTriggered = root.isActive = false;
-        root.DisableVisualState();
+        root.UpdateVisualState(root.IsActive);
         root.HandleDisconnectChildren();
         root.SendHasLocalChangesToRoot();
     }
-
-    public void EnableVisualState() => GetCurcuitRoot().UpdateVisualState(true);
-    public void DisableVisualState() => GetCurcuitRoot().UpdateVisualState(false);
 
     public void UpdateVisualState(bool enable)
     {
         var world = GameManager.Instance.World;
         BlockValue bv = world.GetBlock(Position);
-        if (enable)
+        if (!(bv.Block is BlockButtonPush))
         {
-            if ((bv.meta & 0b10) != 0b10)
-            {
-                bv.meta |= 0b10;
-                world.SetBlockRPC(Position, bv);
-            }
+            Log.Warning("Cannot update push button indicator at {0}: block is unavailable.", Position);
+            return;
         }
-        else
-        {
-            if ((bv.meta & 0b10) == 0b10)
-            {
-                bv.meta &= (byte)(bv.meta & ~(0b10));
-                world.SetBlockRPC(Position, bv);
-            }
-        }
-        if (bv.Block is BlockButtonPush block)
-            foreach (var child in this.Children)
-                if (child is PowerPushButton trigger)
-                    trigger.UpdateVisualState(enable);
+        byte previousMeta = bv.meta;
+        if (enable) bv.meta |= 0b10;
+        else bv.meta &= unchecked((byte)~0b10);
+        if (bv.meta != previousMeta) world.SetBlockRPC(Position, bv);
+        foreach (var child in Children)
+            if (child is PowerPushButton trigger)
+                trigger.UpdateVisualState(enable);
     }
 
     // ####################################################################
@@ -125,30 +112,33 @@ public class PowerPushButton : PowerTrigger
     {
         set
         {
+            var root = GetCurcuitRoot();
             if (IsInstantToggle())
             {
                 lastTriggered = isTriggered;
                 isTriggered = value;
                 if (isTriggered && !lastTriggered)
                 {
-                    EnableVisualState();
+                    root.UpdateVisualState(root.IsActive);
                     isActive = true;
                 }
                 SendHasLocalChangesToRoot();
                 if (!isTriggered && lastTriggered)
                 {
-                    DisableVisualState();
+                    root.UpdateVisualState(root.IsActive);
                     HandleDisconnectChildren();
                     isActive = false;
                 }
             }
             else
             {
+                bool wasActive = root.IsActive;
                 if (isTriggered != value)
                 {
                     Log.Out("Changed trigger to {0}", value);
                 }
                 base.IsTriggered = value;
+                if (wasActive != root.IsActive) root.UpdateVisualState(root.IsActive);
             }
         }
         // EO IsTriggered setter
@@ -210,24 +200,10 @@ public class PowerPushButton : PowerTrigger
     public override void CachedUpdateCall()
     {
         if (IsInstantToggle()) return;
-        // Some code copied (do the compare twice)
-        // This way we still call the original method
-        // Might be useful if some one else patched it
-        if (delayStartTime >= 0.0)
-        {
-            if (Time.time - lastPowerTime >= delayStartTime)
-            {
-                EnableVisualState();
-            }
-        }
-        else if (powerTime > 0.0)
-        {
-            if (!parentTriggered && Time.time - lastPowerTime >= powerTime)
-        {
-                DisableVisualState();
-            }
-        } 
+        var root = GetCurcuitRoot();
+        bool wasActive = root.IsActive;
         base.CachedUpdateCall();
+        if (wasActive != root.IsActive) root.UpdateVisualState(root.IsActive);
     }
     // EO CachedUpdateCall
 
@@ -242,8 +218,9 @@ public class PowerPushButton : PowerTrigger
         if (powerTime > 0.0) return;
         if (!lastTriggered) return;
         if (isTriggered) return;
-        DisableVisualState();
         isActive = false;
+        var root = GetCurcuitRoot();
+        root.UpdateVisualState(root.IsActive);
         HandleDisconnectChildren();
         SendHasLocalChangesToRoot();
         powerTime = -1f;

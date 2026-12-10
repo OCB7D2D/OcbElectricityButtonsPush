@@ -188,10 +188,17 @@ public class BlockButtonPush : BlockPowered
         bool isActive, bool isPowered)
     {
         base.ActivateBlock(world, position, bv, isActive, isPowered);
+        if (!(world.GetTileEntity(position) is TileEntityButtonPush tile) ||
+            !(tile.PowerItem is PowerPushButton button))
+        {
+            Log.Warning("Cannot update push button at {0}: power item is unavailable.", position);
+            return false;
+        }
+        byte previousMeta = bv.meta;
         bv.meta = (byte)(bv.meta & ~(0b11));
         if (isPowered) bv.meta |= 0b1;
-        if (isActive) bv.meta |= 0b10;
-        world.SetBlockRPC(position, bv);
+        if (button.IsActive) bv.meta |= 0b10;
+        if (bv.meta != previousMeta) world.SetBlockRPC(position, bv);
         return true;
     }
     // EO ActivateBlock

@@ -32,6 +32,7 @@ Simply [download here from GitHub][1] and put into your Mods folder:
 
 ### Unreleased
 
+- Keep button indicators synchronized across the circuit
 - Prevent unpowered triggers from activating when switched on
 - Validate multiplayer push button presses on the server
 - Reset latched push button circuits correctly

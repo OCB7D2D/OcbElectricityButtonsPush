@@ -1,4 +1,4 @@
-﻿<configs patcher-version="4">
+﻿<configs patcher-version="8">
 	<append xpath="/lootcontainers/lootgroup[@name='groupScrapRare']">
 		<item name="ocbPushButtonVariantHelper" count="1" loot_prob_template="med"/>
 	</append>

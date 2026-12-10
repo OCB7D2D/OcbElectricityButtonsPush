@@ -174,6 +174,8 @@
         {
             isTriggered = _br.ReadBoolean();
         }
+        if (delayStartTime >= 0f || powerTime > 0f) lastPowerTime = UnityEngine.Time.time;
+        if (powerTime == 0f && isActive && !isTriggered) lastTriggered = true;
     }
     // EO read
 
@@ -182,8 +184,12 @@
         if (TriggerType != TriggerTypes.Motion || ((int)TargetType & SavedStateMask) != 0)
             throw new System.InvalidOperationException("Cannot save push button with unsupported trigger settings.");
         var target = TargetType;
+        float savedDelay = delayStartTime, savedPowerTime = powerTime;
         try
         {
+            float elapsed = System.Math.Max(0f, UnityEngine.Time.time - lastPowerTime);
+            if (delayStartTime >= 0f) delayStartTime = System.Math.Max(0f, delayStartTime - elapsed);
+            else if (powerTime > 0f) powerTime = System.Math.Max(0.001f, powerTime - elapsed);
             TargetType = (TargetTypes)((int)target | SavedStateMarker |
                 (isTriggered ? SavedTriggeredFlag : 0));
             base.write(_bw);
@@ -191,6 +197,8 @@
         finally
         {
             TargetType = target;
+            delayStartTime = savedDelay;
+            powerTime = savedPowerTime;
         }
     }
     // EO write

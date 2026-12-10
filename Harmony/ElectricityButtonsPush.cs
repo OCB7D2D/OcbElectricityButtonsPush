@@ -162,14 +162,117 @@ public class ElectricityPushButon : IModApi
         static void Postfix(TileEntityPowered __instance) => SyncButtonParent(__instance);
     }
 
+    [HarmonyPatch(typeof(LockManager), "Init")]
+    public class LockManagerInit
+    {
+        static void Postfix() => TileEntityButtonPush.ClearCircuitEditors();
+    }
+
+    private static PowerPushButton GetHostEditingRoot(TileEntityPoweredTrigger tile)
+    {
+        return ConnectionManager.Instance.IsServer && tile is TileEntityButtonPush button && button.IsLocalCircuitEditor
+            ? button.EditingRoot : null;
+    }
+
+    private static bool CanHostEdit(TileEntityPoweredTrigger tile)
+    {
+        if (((TileEntityButtonPush)tile).IsCircuitEditValid) return true;
+        Log.Warning("Rejected stale push button options edit at {0}.", tile.ToWorldPos());
+        return false;
+    }
+
+    [HarmonyPatch(typeof(TileEntityPoweredTrigger), "ResetTrigger")]
+    public class HostResetButton
+    {
+        static bool Prefix(TileEntityPoweredTrigger __instance)
+        {
+            return GetHostEditingRoot(__instance) == null || CanHostEdit(__instance);
+        }
+    }
+
+    [HarmonyPatch(typeof(TileEntityPoweredTrigger), "get_Property1")]
+    public class HostGetDelay
+    {
+        static bool Prefix(TileEntityPoweredTrigger __instance, ref byte __result)
+        {
+            var root = GetHostEditingRoot(__instance);
+            if (root == null) return true;
+            __result = (byte)root.TriggerPowerDelay;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(TileEntityPoweredTrigger), "set_Property1")]
+    public class HostSetDelay
+    {
+        static bool Prefix(TileEntityPoweredTrigger __instance, byte value)
+        {
+            var root = GetHostEditingRoot(__instance);
+            if (root == null) return true;
+            if (CanHostEdit(__instance)) root.TriggerPowerDelay = (PowerTrigger.TriggerPowerDelayTypes)value;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(TileEntityPoweredTrigger), "get_Property2")]
+    public class HostGetDuration
+    {
+        static bool Prefix(TileEntityPoweredTrigger __instance, ref byte __result)
+        {
+            var root = GetHostEditingRoot(__instance);
+            if (root == null) return true;
+            __result = (byte)root.TriggerPowerDuration;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(TileEntityPoweredTrigger), "set_Property2")]
+    public class HostSetDuration
+    {
+        static bool Prefix(TileEntityPoweredTrigger __instance, byte value)
+        {
+            var root = GetHostEditingRoot(__instance);
+            if (root == null) return true;
+            if (CanHostEdit(__instance)) root.TriggerPowerDuration = (PowerTrigger.TriggerPowerDurationTypes)value;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(TileEntityPoweredTrigger), "get_TargetType")]
+    public class HostGetTargets
+    {
+        static bool Prefix(TileEntityPoweredTrigger __instance, ref int __result)
+        {
+            var root = GetHostEditingRoot(__instance);
+            if (root == null) return true;
+            __result = (int)root.TargetType;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(TileEntityPoweredTrigger), "set_TargetType")]
+    public class HostSetTargets
+    {
+        static bool Prefix(TileEntityPoweredTrigger __instance, int value)
+        {
+            var root = GetHostEditingRoot(__instance);
+            if (root == null) return true;
+            if (CanHostEdit(__instance)) root.TargetType = (PowerTrigger.TargetTypes)value;
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(XUiC_PowerTriggerOptions), "OnClose")]
     public class OptionsClose
     {
         static void Prefix(XUiC_PowerTriggerOptions __instance)
         {
-            if (ConnectionManager.Instance.IsClient && !XUiC_CameraWindow.hackyIsOpeningMaximizedWindow &&
-                __instance.TileEntity is TileEntityButtonPush tile)
-                tile.SendClosingOptions();
+            if (XUiC_CameraWindow.hackyIsOpeningMaximizedWindow ||
+                !(__instance.TileEntity is TileEntityButtonPush tile)) return;
+            if (ConnectionManager.Instance.IsClient) tile.SendClosingOptions();
+            else if (tile.IsLocalCircuitEditor && tile.IsCircuitEditValid &&
+                tile.EditingRoot.TileEntity != null && tile.EditingRoot.TileEntity != tile)
+                tile.EditingRoot.TileEntity.SetModified();
         }
 
         static void Finalizer(XUiC_PowerTriggerOptions __instance)

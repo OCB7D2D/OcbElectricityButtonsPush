@@ -34,36 +34,27 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
     // ####################################################################
     // ####################################################################
 
-    public TileEntityButtonPush GetCurcuitRoot()
+    private sealed class CircuitEditor
     {
-        if (ConnectionManager.Instance.IsServer)
-        {
-            var pwr = GetPowerItem() as PowerPushButton;
-            return pwr?.GetCurcuitRoot().TileEntity as TileEntityButtonPush;
-        }
-
-        var root = this;
-        var world = GameManager.Instance.World;
-        var visited = new System.Collections.Generic.HashSet<Vector3i>();
-        while (visited.Add(root.ToWorldPos()))
-        {
-            Vector3i position = root.GetParent();
-            if (position.y == -9999) return root;
-            if (world.GetChunkFromWorldPos(position) == null) return null;
-            if (world.GetTileEntity(position) is TileEntityButtonPush parent)
-            {
-                root = parent;
-                continue;
-            }
-            return world.GetBlock(position).Block is BlockButtonPush ? null : root;
-        }
-        Log.Warning("Push button circuit has a cyclic parent chain at {0}.", root.ToWorldPos());
-        return null;
+        public int PlayerId;
+        public int LockCount;
     }
-    // EO GetCurcuitRoot
+
+    private static readonly System.Collections.Generic.Dictionary<PowerPushButton, CircuitEditor> CircuitEditors =
+        new System.Collections.Generic.Dictionary<PowerPushButton, CircuitEditor>();
 
     private int editingPlayerId = -1;
+    private PowerPushButton editingRoot;
     private bool suppressCloseUpdate;
+
+    public PowerPushButton EditingRoot => editingRoot;
+
+    public bool IsLocalCircuitEditor => editingRoot != null && IsUserAccessing() &&
+        GameManager.Instance.World.GetPrimaryPlayerId() == editingPlayerId;
+
+    public bool IsCircuitEditValid => CanEditFromClient(editingPlayerId);
+
+    public static void ClearCircuitEditors() => CircuitEditors.Clear();
 
     public void SendClosingOptions()
     {
@@ -85,12 +76,9 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
 
     public override bool OnLockRequestServer(int playerId, PooledBinaryReader reader, ushort channel)
     {
-        var root = GetCurcuitRoot();
-        var world = GameManager.Instance.World;
-        var player = GameManager.Instance.persistentPlayers.GetPlayerDataFromEntityID(playerId);
-        if (channel != 0 || root != this || player == null ||
-            !(world.GetEntity(playerId) is EntityPlayer entity) || entity.IsDead() ||
-            !world.CanPlaceBlockAt(ToWorldPos(), player) || !IsNearCircuitButton(world, entity, player))
+        var root = (GetPowerItem() as PowerPushButton)?.GetCurcuitRoot();
+        if (channel != 0 || root == null || !CanAccessCircuit(playerId, root) ||
+            (CircuitEditors.TryGetValue(root, out var editor) && editor.PlayerId != playerId))
         {
             Log.Warning("Rejected push button options lock at {0} for entity {1}.", ToWorldPos(), playerId);
             return false;
@@ -100,47 +88,92 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
 
     public override void OnLockResponseServer(int playerId, PooledBinaryWriter writer, ushort channel)
     {
-        editingPlayerId = playerId;
+        if (editingRoot == null)
+        {
+            editingRoot = ((PowerPushButton)GetPowerItem()).GetCurcuitRoot();
+            editingPlayerId = playerId;
+            if (!CircuitEditors.TryGetValue(editingRoot, out var editor))
+                CircuitEditors.Add(editingRoot, editor = new CircuitEditor { PlayerId = playerId });
+            ++editor.LockCount;
+        }
+        writer.Write((byte)editingRoot.TriggerPowerDelay);
+        writer.Write((byte)editingRoot.TriggerPowerDuration);
+        writer.Write((int)editingRoot.TargetType);
         base.OnLockResponseServer(playerId, writer, channel);
+    }
+
+    public override bool OnLockResponseLocal(bool success, PooledBinaryReader reader, ushort channel)
+    {
+        if (success)
+        {
+            ClientData.Property1 = reader.ReadByte();
+            ClientData.Property2 = reader.ReadByte();
+            ClientData.TargetType = reader.ReadInt32();
+        }
+        return base.OnLockResponseLocal(success, reader, channel);
+    }
+
+    private void ReleaseCircuitEditor()
+    {
+        if (editingRoot != null && CircuitEditors.TryGetValue(editingRoot, out var editor) &&
+            --editor.LockCount == 0) CircuitEditors.Remove(editingRoot);
+        editingRoot = null;
+        editingPlayerId = -1;
     }
 
     public override void OnUnlockedServer(int playerId, ushort channel)
     {
-        if (editingPlayerId == playerId) editingPlayerId = -1;
+        if (editingPlayerId == playerId) ReleaseCircuitEditor();
         base.OnUnlockedServer(playerId, channel);
+    }
+
+    public override void OnUnload(World world)
+    {
+        if (ConnectionManager.Instance.IsServer) ReleaseCircuitEditor();
+        base.OnUnload(world);
     }
 
     public bool CanEditFromClient(int playerId)
     {
-        var world = GameManager.Instance.World;
-        var player = GameManager.Instance.persistentPlayers.GetPlayerDataFromEntityID(playerId);
-        return editingPlayerId == playerId && GetCurcuitRoot() == this && player != null &&
-            world.GetEntity(playerId) is EntityPlayer entity && !entity.IsDead() &&
-            world.CanPlaceBlockAt(ToWorldPos(), player) && IsNearCircuitButton(world, entity, player);
+        return editingPlayerId == playerId && editingRoot != null &&
+            (GetPowerItem() as PowerPushButton)?.GetCurcuitRoot() == editingRoot &&
+            CanAccessCircuit(playerId, editingRoot);
     }
 
-    private bool IsNearCircuitButton(World world, EntityPlayer entity, PersistentPlayerData player)
+    private bool CanAccessCircuit(int playerId, PowerPushButton root)
     {
-        if (!(GetPowerItem() is PowerPushButton root)) return false;
-        var pending = new System.Collections.Generic.Stack<PowerPushButton>();
-        pending.Push(root);
-        while (pending.Count != 0)
-        {
-            var button = pending.Pop();
-            if (world.GetBlock(button.Position).Block is BlockButtonPush block &&
-                world.CanPlaceBlockAt(button.Position, player) &&
-                NetPkgPushButton.IsInRange(entity, block, button.Position)) return true;
-            foreach (var child in button.Children)
-                if (child is PowerPushButton next) pending.Push(next);
-        }
-        return false;
+        var manager = GameManager.Instance;
+        var world = manager.World;
+        var player = manager.persistentPlayers.GetPlayerDataFromEntityID(playerId);
+        if (player == null || !(world.GetEntity(playerId) is EntityPlayer entity) || entity.IsDead() ||
+            !(world.GetBlock(ToWorldPos()).Block is BlockButtonPush block) ||
+            !NetPkgPushButton.IsInRange(entity, block, ToWorldPos()) ||
+            !world.CanPlaceBlockAt(ToWorldPos(), player) || !world.CanPlaceBlockAt(root.Position, player)) return false;
+
+        if (GameStats.GetInt(EnumGameStats.GameModeId) != 1) return true;
+        int radius = (GameStats.GetInt(EnumGameStats.LandClaimSize) - 1) / 2;
+        foreach (var claim in manager.persistentPlayers.m_lpBlockMap)
+            if (System.Math.Abs((long)claim.Key.x - root.Position.x) <= radius &&
+                System.Math.Abs((long)claim.Key.z - root.Position.z) <= radius &&
+                claim.Value != player && !claim.Value.IsAlly(player) &&
+                world.IsLandProtectionValidForPlayer(claim.Value)) return false;
+        return true;
     }
 
     public override void read(PooledBinaryReader reader, StreamModeRead mode)
     {
         if (mode != StreamModeRead.FromClient)
         {
+            bool editing = mode == StreamModeRead.FromServer && IsUserAccessing();
+            byte savedDelay = ClientData.Property1, savedDuration = ClientData.Property2;
+            int savedTarget = ClientData.TargetType;
             base.read(reader, mode);
+            if (editing)
+            {
+                ClientData.Property1 = savedDelay;
+                ClientData.Property2 = savedDuration;
+                ClientData.TargetType = savedTarget;
+            }
             return;
         }
 
@@ -164,15 +197,17 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
         int target = reader.ReadInt32();
         if (delay > (byte)PowerTrigger.TriggerPowerDelayTypes.FiveSecond ||
             duration > (byte)PowerTrigger.TriggerPowerDurationTypes.SixtyMinute ||
-            (target & ~15) != 0 || !(GetPowerItem() is PowerPushButton button))
+            (target & ~15) != 0 || editingRoot == null)
         {
             Log.Warning("Rejected invalid push button options at {0}.", ToWorldPos());
             return;
         }
-        button.TriggerPowerDelay = (PowerTrigger.TriggerPowerDelayTypes)delay;
-        button.TriggerPowerDuration = (PowerTrigger.TriggerPowerDurationTypes)duration;
-        if (reset) button.ResetPushButton();
-        button.TargetType = (PowerTrigger.TargetTypes)target;
+        editingRoot.TriggerPowerDelay = (PowerTrigger.TriggerPowerDelayTypes)delay;
+        editingRoot.TriggerPowerDuration = (PowerTrigger.TriggerPowerDurationTypes)duration;
+        if (reset) editingRoot.ResetPushButton();
+        editingRoot.TargetType = (PowerTrigger.TargetTypes)target;
+        if (editingRoot.TileEntity != null && editingRoot.TileEntity != this)
+            editingRoot.TileEntity.SetModified();
     }
 
     // ####################################################################

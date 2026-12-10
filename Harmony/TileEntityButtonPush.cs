@@ -148,13 +148,18 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
         if (player == null || !(world.GetEntity(playerId) is EntityPlayer entity) || entity.IsDead() ||
             !(world.GetBlock(ToWorldPos()).Block is BlockButtonPush block) ||
             !NetPkgPushButton.IsInRange(entity, block, ToWorldPos()) ||
-            !world.CanPlaceBlockAt(ToWorldPos(), player) || !world.CanPlaceBlockAt(root.Position, player)) return false;
+            !world.CanPlaceBlockAt(ToWorldPos(), player)) return false;
+        return CanAccessPosition(world, player, root.Position);
+    }
 
+    public static bool CanAccessPosition(World world, PersistentPlayerData player, Vector3i position)
+    {
+        if (!world.CanPlaceBlockAt(position, player)) return false;
         if (GameStats.GetInt(EnumGameStats.GameModeId) != 1) return true;
         int radius = (GameStats.GetInt(EnumGameStats.LandClaimSize) - 1) / 2;
-        foreach (var claim in manager.persistentPlayers.m_lpBlockMap)
-            if (System.Math.Abs((long)claim.Key.x - root.Position.x) <= radius &&
-                System.Math.Abs((long)claim.Key.z - root.Position.z) <= radius &&
+        foreach (var claim in GameManager.Instance.persistentPlayers.m_lpBlockMap)
+            if (System.Math.Abs((long)claim.Key.x - position.x) <= radius &&
+                System.Math.Abs((long)claim.Key.z - position.z) <= radius &&
                 claim.Value != player && !claim.Value.IsAlly(player) &&
                 world.IsLandProtectionValidForPlayer(claim.Value)) return false;
         return true;
@@ -202,11 +207,13 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
             Log.Warning("Rejected invalid push button options at {0}.", ToWorldPos());
             return;
         }
+        bool changed = (byte)editingRoot.TriggerPowerDelay != delay ||
+            (byte)editingRoot.TriggerPowerDuration != duration || (int)editingRoot.TargetType != target;
         editingRoot.TriggerPowerDelay = (PowerTrigger.TriggerPowerDelayTypes)delay;
         editingRoot.TriggerPowerDuration = (PowerTrigger.TriggerPowerDurationTypes)duration;
         if (reset) editingRoot.ResetPushButton();
         editingRoot.TargetType = (PowerTrigger.TargetTypes)target;
-        if (editingRoot.TileEntity != null && editingRoot.TileEntity != this)
+        if ((changed || reset) && editingRoot.TileEntity != null && editingRoot.TileEntity != this)
             editingRoot.TileEntity.SetModified();
     }
 

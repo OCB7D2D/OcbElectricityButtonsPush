@@ -1,4 +1,5 @@
 using HarmonyLib;
+using System.Collections.Generic;
 using System.Reflection;
 
 public class ElectricityPushButon : IModApi
@@ -138,15 +139,85 @@ public class ElectricityPushButon : IModApi
         tile.SetModified();
     }
 
+    private static bool IsButtonPosition(World world, Vector3i position)
+    {
+        return world.GetBlock(position).Block is BlockButtonPush ||
+            PowerManager.Instance.GetPowerItemByWorldPos(position) is PowerPushButton;
+    }
+
+    private static bool CanResolvePoweredTile(World world, Vector3i position)
+    {
+        return world.GetTileEntity(position) is TileEntityPowered ||
+            (world.GetChunkFromWorldPos(position) != null && world.GetBlock(position).Block is BlockPowered);
+    }
+
     [HarmonyPatch(typeof(NetPackageWireActions), "ProcessPackage")]
     public class WireUpdate
     {
+        static bool Prefix(NetPackageWireActions __instance, World _world, Vector3i ___tileEntityPosition,
+            NetPackageWireActions.WireActions ___currentOperation, List<Vector3i> ___wireChildren)
+        {
+            if (_world == null || !ConnectionManager.Instance.IsServer ||
+                (___currentOperation != NetPackageWireActions.WireActions.SetParent &&
+                ___currentOperation != NetPackageWireActions.WireActions.RemoveParent)) return true;
+
+            var child = _world.GetTileEntity(___tileEntityPosition) as TileEntityPowered;
+            var childItem = child?.GetPowerItem() ?? PowerManager.Instance.GetPowerItemByWorldPos(___tileEntityPosition);
+            var oldParent = childItem?.Parent;
+            bool hasNewParent = ___currentOperation == NetPackageWireActions.WireActions.SetParent &&
+                ___wireChildren != null && ___wireChildren.Count > 0;
+            bool involvesButton = IsButtonPosition(_world, ___tileEntityPosition) || oldParent is PowerPushButton ||
+                (hasNewParent && IsButtonPosition(_world, ___wireChildren[0]));
+            if (!involvesButton) return true;
+
+            var sender = __instance.Sender;
+            var player = sender != null && sender.bAttachedToEntity ? _world.GetEntity(sender.entityId) as EntityPlayer : null;
+            var data = player != null ? GameManager.Instance.persistentPlayers.GetPlayerDataFromEntityID(sender.entityId) : null;
+            float reach = Constants.cDigAndBuildDistance + 3f;
+            bool allowed = player != null && !player.IsDead() && data != null &&
+                CanResolvePoweredTile(_world, ___tileEntityPosition) &&
+                (player.position - ___tileEntityPosition.ToVector3Center()).sqrMagnitude <= reach * reach &&
+                TileEntityButtonPush.CanAccessPosition(_world, data, ___tileEntityPosition) &&
+                (!(oldParent is PowerPushButton) || TileEntityButtonPush.CanAccessPosition(_world, data, oldParent.Position));
+            if (allowed && ___currentOperation == NetPackageWireActions.WireActions.SetParent)
+            {
+                var item = player.inventory.holdingItem;
+                var action = item != null && item.Actions.Length > 1 ? item.Actions[1] as ItemActionConnectPower : null;
+                allowed = hasNewParent && ___wireChildren.Count == 1 && action != null && action.maxWireLength > 0 &&
+                    CanResolvePoweredTile(_world, ___wireChildren[0]) &&
+                    TileEntityButtonPush.CanAccessPosition(_world, data, ___wireChildren[0]);
+                if (allowed)
+                {
+                    float length = action.maxWireLength + 1f;
+                    float playerReach = action.maxWireLength + 3f;
+                    allowed = (___wireChildren[0].ToVector3Center() - ___tileEntityPosition.ToVector3Center()).sqrMagnitude <= length * length &&
+                        (player.position - ___wireChildren[0].ToVector3Center()).sqrMagnitude <= playerReach * playerReach;
+                }
+            }
+            if (!allowed) Log.Warning("Rejected unauthorized push button wire update at {0}.", ___tileEntityPosition);
+            return allowed;
+        }
+
         static void Postfix(World _world, Vector3i ___tileEntityPosition,
             NetPackageWireActions.WireActions ___currentOperation)
         {
             if (_world != null && (___currentOperation == NetPackageWireActions.WireActions.SetParent ||
                 ___currentOperation == NetPackageWireActions.WireActions.RemoveParent))
                 SyncButtonParent(_world.GetTileEntity(___tileEntityPosition) as TileEntityPowered);
+        }
+    }
+
+    [HarmonyPatch(typeof(TileEntityPowered), "read")]
+    public class WireParentRead
+    {
+        static void Postfix(TileEntityPowered __instance, StreamModeRead _eStreamMode, ref Vector3i ___parentPosition)
+        {
+            if (!ConnectionManager.Instance.IsServer || _eStreamMode != StreamModeRead.FromClient) return;
+            var world = GameManager.Instance.World;
+            var item = __instance.GetPowerItem() ?? PowerManager.Instance.GetPowerItemByWorldPos(__instance.ToWorldPos());
+            var parent = item?.Parent;
+            if (parent is PowerPushButton || (___parentPosition.y != -9999 && IsButtonPosition(world, ___parentPosition)))
+                ___parentPosition = parent != null ? parent.Position : new Vector3i(-9999, -9999, -9999);
         }
     }
 

@@ -32,6 +32,7 @@ Simply [download here from GitHub][1] and put into your Mods folder:
 
 ### Unreleased
 
+- Validate multiplayer wiring involving push buttons on the server
 - Allow circuit options through a downstream button when the root is unloaded
 - Keep downstream indicators updated when their root is unloaded
 - Enforce button options locks for multiplayer clients

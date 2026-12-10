@@ -197,9 +197,24 @@
     }
     // EO HandleSingleUseDisable
 
+    public override void HandleDisconnect()
+    {
+        if (!IsInstantToggle())
+        {
+            delayStartTime = powerTime = -1f;
+            isTriggered = lastTriggered = false;
+        }
+        base.HandleDisconnect();
+    }
+
     public override void CachedUpdateCall()
     {
         if (IsInstantToggle()) return;
+        if (!IsPowered && delayStartTime >= 0f)
+        {
+            delayStartTime = powerTime = -1f;
+            isTriggered = lastTriggered = false;
+        }
         var root = GetCurcuitRoot();
         bool wasActive = root.IsActive;
         base.CachedUpdateCall();

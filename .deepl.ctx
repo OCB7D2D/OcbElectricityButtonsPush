@@ -1,0 +1,5 @@
+OCB Electricity Buttons Push adds physical push-button blocks that join an electrical trigger circuit when placed directly adjacent. Pressing any member activates the circuit's root button; buttons can also join ordinary trigger groups and be mixed with other triggers. Power relays can split circuits into independent groups.
+
+The configured duration controls behavior: timed settings keep the circuit on for the set time, while Always toggles the root trigger; Triggered is converted to Always for this mode. Keep inventory names such as Push Button and color variants short. The interaction prompt is an action (press), not the item name; tooltips can explain root-button and circuit behavior.
+
+For German, use Drucktaste for the physical button and translate the color Army Green as Armeegrün. Address the player informally with du. Do not leave descriptive color names in English.

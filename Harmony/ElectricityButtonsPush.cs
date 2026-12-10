@@ -142,7 +142,7 @@ public class ElectricityPushButon : IModApi
     private static bool IsButtonPosition(World world, Vector3i position)
     {
         return world.GetBlock(position).Block is BlockButtonPush ||
-            PowerManager.Instance.GetPowerItemByWorldPos(position) is PowerPushButton;
+            world.GetTileEntity(position) is TileEntityButtonPush;
     }
 
     private static bool CanResolvePoweredTile(World world, Vector3i position)
@@ -162,8 +162,9 @@ public class ElectricityPushButon : IModApi
                 ___currentOperation != NetPackageWireActions.WireActions.RemoveParent)) return true;
 
             var child = _world.GetTileEntity(___tileEntityPosition) as TileEntityPowered;
-            var childItem = child?.GetPowerItem() ?? PowerManager.Instance.GetPowerItemByWorldPos(___tileEntityPosition);
-            var oldParent = childItem?.Parent;
+            if (child == null && CanResolvePoweredTile(_world, ___tileEntityPosition))
+                child = __instance.GetPoweredTileEntity(_world, ___tileEntityPosition);
+            var oldParent = child?.GetPowerItem()?.Parent;
             bool hasNewParent = ___currentOperation == NetPackageWireActions.WireActions.SetParent &&
                 ___wireChildren != null && ___wireChildren.Count > 0;
             bool involvesButton = IsButtonPosition(_world, ___tileEntityPosition) || oldParent is PowerPushButton ||
@@ -214,8 +215,7 @@ public class ElectricityPushButon : IModApi
         {
             if (!ConnectionManager.Instance.IsServer || _eStreamMode != StreamModeRead.FromClient) return;
             var world = GameManager.Instance.World;
-            var item = __instance.GetPowerItem() ?? PowerManager.Instance.GetPowerItemByWorldPos(__instance.ToWorldPos());
-            var parent = item?.Parent;
+            var parent = __instance.GetPowerItem()?.Parent;
             if (parent is PowerPushButton || (___parentPosition.y != -9999 && IsButtonPosition(world, ___parentPosition)))
                 ___parentPosition = parent != null ? parent.Position : new Vector3i(-9999, -9999, -9999);
         }

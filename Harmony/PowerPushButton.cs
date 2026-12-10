@@ -97,15 +97,17 @@
     {
         var world = GameManager.Instance.World;
         BlockValue bv = world.GetBlock(Position);
-        if (!(bv.Block is BlockButtonPush))
+        if (bv.Block is BlockButtonPush)
+        {
+            byte previousMeta = bv.meta;
+            if (enable) bv.meta |= 0b10;
+            else bv.meta &= unchecked((byte)~0b10);
+            if (bv.meta != previousMeta) world.SetBlockRPC(Position, bv);
+        }
+        else if (world.GetChunkFromWorldPos(Position) != null)
         {
             Log.Warning("Cannot update push button indicator at {0}: block is unavailable.", Position);
-            return;
         }
-        byte previousMeta = bv.meta;
-        if (enable) bv.meta |= 0b10;
-        else bv.meta &= unchecked((byte)~0b10);
-        if (bv.meta != previousMeta) world.SetBlockRPC(Position, bv);
         foreach (var child in Children)
             if (child is PowerPushButton trigger)
                 trigger.UpdateVisualState(enable);

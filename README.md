@@ -39,7 +39,7 @@ pause while the world is offline and resume with their saved remaining time.
 
 ## Changelog
 
-### Unreleased
+### Version 1.0.0
 
 - Enforce wire-tool connection limits on multiplayer servers
 - Resume saved button timers when their circuits start updating

@@ -28,10 +28,19 @@ Simply [download here from GitHub][1] and put into your Mods folder:
 
 - https://github.com/OCB7D2D/ElectricityButtonsPush/archive/master.zip
 
+## Save compatibility
+
+New saves use a corrected button record format; back up your world before updating
+and do not downgrade after saving. Some older saves with mixed button settings
+may already contain ambiguous records that cannot be reliably recovered. Timers
+pause while the world is offline and resume with their saved remaining time.
+
 ## Changelog
 
 ### Unreleased
 
+- Enforce wire-tool connection limits on multiplayer servers
+- Resume saved button timers when their circuits start updating
 - Keep push button wiring compatible with Electricity Overhaul
 - Preserve remaining button timers when saving and reloading
 - Validate multiplayer wiring involving push buttons on the server

@@ -193,6 +193,11 @@ public class ElectricityPushButon : IModApi
                     float playerReach = action.maxWireLength + 3f;
                     allowed = (___wireChildren[0].ToVector3Center() - ___tileEntityPosition.ToVector3Center()).sqrMagnitude <= length * length &&
                         (player.position - ___wireChildren[0].ToVector3Center()).sqrMagnitude <= playerReach * playerReach;
+                    if (allowed)
+                    {
+                        var parent = __instance.GetPoweredTileEntity(_world, ___wireChildren[0]);
+                        allowed = child.CanHaveParent(parent) && parent.ChildCount <= 8;
+                    }
                 }
             }
             if (!allowed) Log.Warning("Rejected unauthorized push button wire update at {0}.", ___tileEntityPosition);
@@ -211,13 +216,34 @@ public class ElectricityPushButon : IModApi
     [HarmonyPatch(typeof(TileEntityPowered), "read")]
     public class WireParentRead
     {
-        static void Postfix(TileEntityPowered __instance, StreamModeRead _eStreamMode, ref Vector3i ___parentPosition)
+        static void Prefix(StreamModeRead _eStreamMode, ref List<Vector3i> ___wireDataList,
+            out List<Vector3i> __state)
         {
+            __state = null;
             if (!ConnectionManager.Instance.IsServer || _eStreamMode != StreamModeRead.FromClient) return;
+            __state = ___wireDataList;
+            ___wireDataList = new List<Vector3i>();
+        }
+
+        static void Postfix(TileEntityPowered __instance, ref Vector3i ___parentPosition,
+            ref List<Vector3i> ___wireDataList, List<Vector3i> __state)
+        {
+            if (__state == null) return;
+            bool changed = ___wireDataList.Count != __state.Count;
+            for (int i = 0; !changed && i < __state.Count; ++i)
+                changed = ___wireDataList[i] != __state[i];
+            if (changed)
+                Log.Warning("Ignored client wire-child changes at {0}; wiring is server-authoritative.", __instance.ToWorldPos());
+            ___wireDataList = __state;
             var world = GameManager.Instance.World;
             var parent = __instance.GetPowerItem()?.Parent;
             if (parent is PowerPushButton || (___parentPosition.y != -9999 && IsButtonPosition(world, ___parentPosition)))
                 ___parentPosition = parent != null ? parent.Position : new Vector3i(-9999, -9999, -9999);
+        }
+
+        static void Finalizer(ref List<Vector3i> ___wireDataList, List<Vector3i> __state)
+        {
+            if (__state != null) ___wireDataList = __state;
         }
     }
 

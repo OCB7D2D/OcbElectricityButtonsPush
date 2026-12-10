@@ -85,6 +85,7 @@
     public void ResetPushButton()
     {
         var root = GetCurcuitRoot();
+        root.restoredTimerPending = false;
         root.delayStartTime = -1f;
         root.powerTime = -1f;
         root.isTriggered = root.lastTriggered = root.isActive = false;
@@ -120,6 +121,7 @@
     {
         set
         {
+            ResumeRestoredTimer();
             var root = GetCurcuitRoot();
             if (IsInstantToggle())
             {
@@ -160,6 +162,14 @@
     private const int SavedStateMarker = 0x60000000;
     private const int SavedTriggeredFlag = 0x10000000;
     private const int SavedStateMask = SavedStateMarker | SavedTriggeredFlag;
+    private bool restoredTimerPending;
+
+    private void ResumeRestoredTimer()
+    {
+        if (!restoredTimerPending) return;
+        lastPowerTime = UnityEngine.Time.time;
+        restoredTimerPending = false;
+    }
 
     public override void read(PooledBinaryReader _br, byte _version)
     {
@@ -174,7 +184,7 @@
         {
             isTriggered = _br.ReadBoolean();
         }
-        if (delayStartTime >= 0f || powerTime > 0f) lastPowerTime = UnityEngine.Time.time;
+        restoredTimerPending = delayStartTime >= 0f || powerTime > 0f;
         if (powerTime == 0f && isActive && !isTriggered) lastTriggered = true;
     }
     // EO read
@@ -187,7 +197,7 @@
         float savedDelay = delayStartTime, savedPowerTime = powerTime;
         try
         {
-            float elapsed = System.Math.Max(0f, UnityEngine.Time.time - lastPowerTime);
+            float elapsed = restoredTimerPending ? 0f : System.Math.Max(0f, UnityEngine.Time.time - lastPowerTime);
             if (delayStartTime >= 0f) delayStartTime = System.Math.Max(0f, delayStartTime - elapsed);
             else if (powerTime > 0f) powerTime = System.Math.Max(0.001f, powerTime - elapsed);
             TargetType = (TargetTypes)((int)target | SavedStateMarker |
@@ -215,6 +225,7 @@
 
     public override void HandleDisconnect()
     {
+        restoredTimerPending = false;
         if (!IsInstantToggle())
         {
             delayStartTime = powerTime = -1f;
@@ -226,6 +237,7 @@
     public override void CachedUpdateCall()
     {
         if (IsInstantToggle()) return;
+        ResumeRestoredTimer();
         if (!IsPowered && delayStartTime >= 0f)
         {
             delayStartTime = powerTime = -1f;

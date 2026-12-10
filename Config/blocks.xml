@@ -1,14 +1,10 @@
 <configs patcher-version="4">
 	<modif condition="UndeadLegacy_CoreModule">
-    <modinc path="blocks.a21.base.xml"/>
-    <modinc path="blocks.a20.ulm.xml"/>
+		<echo warn="ButtonsPush: Not tested with or made compatible with Undead Legacy"/>
 	</modif>
-	<modelsif condition="DarknessFallsCore">
-    <modinc path="blocks.a21.base.xml"/>
-    <modinc path="blocks.a21.df.xml"/>
-	</modelsif>
-	<modelse>
-    <modinc path="blocks.a21.base.xml"/>
-		<modinc path="blocks.a21.xml"/>
-	</modelse>
+	<modif condition="DarknessFallsCore">
+		<echo warn="ButtonsPush: Not tested with or made compatible with Darkness Falls"/>
+	</modif>
+	<modinc path="blocks.v3.base.xml"/>
+	<modinc path="blocks.v3.xml"/>
 </configs>

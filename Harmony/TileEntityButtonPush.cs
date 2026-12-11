@@ -76,7 +76,7 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
 
     public override bool OnLockRequestServer(int playerId, PooledBinaryReader reader, ushort channel)
     {
-        var root = (GetPowerItem() as PowerPushButton)?.GetCurcuitRoot();
+        var root = (GetPowerItem() as PowerPushButton)?.GetCircuitRoot();
         if (channel != 0 || root == null || !CanAccessCircuit(playerId, root) ||
             (CircuitEditors.TryGetValue(root, out var editor) && editor.PlayerId != playerId))
         {
@@ -90,7 +90,7 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
     {
         if (editingRoot == null)
         {
-            editingRoot = ((PowerPushButton)GetPowerItem()).GetCurcuitRoot();
+            editingRoot = ((PowerPushButton)GetPowerItem()).GetCircuitRoot();
             editingPlayerId = playerId;
             if (!CircuitEditors.TryGetValue(editingRoot, out var editor))
                 CircuitEditors.Add(editingRoot, editor = new CircuitEditor { PlayerId = playerId });
@@ -136,7 +136,7 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
     public bool CanEditFromClient(int playerId)
     {
         return editingPlayerId == playerId && editingRoot != null &&
-            (GetPowerItem() as PowerPushButton)?.GetCurcuitRoot() == editingRoot &&
+            (GetPowerItem() as PowerPushButton)?.GetCircuitRoot() == editingRoot &&
             CanAccessCircuit(playerId, editingRoot);
     }
 

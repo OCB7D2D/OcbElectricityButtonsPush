@@ -110,9 +110,11 @@ public class ElectricityPushButon : IModApi
         static bool Prefix(NetPackageTileEntity __instance, World _world,
             Vector3i ___teWorldPos, int ___teBlockId, byte ___handle)
         {
-            if (_world == null || !ConnectionManager.Instance.IsServer ||
-                !(_world.GetTileEntity(___teWorldPos) is TileEntityButtonPush tile) ||
-                _world.GetBlock(___teWorldPos).type != ___teBlockId)
+            if (_world == null || !ConnectionManager.Instance.IsServer)
+                return true;
+            var tile = _world.GetTileEntity(___teWorldPos) as TileEntityButtonPush;
+            var block = _world.GetBlock(___teWorldPos);
+            if (tile == null || block.type != ___teBlockId)
                 return true;
 
             var sender = __instance.Sender;

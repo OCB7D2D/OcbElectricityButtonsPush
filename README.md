@@ -1,4 +1,4 @@
-# OCB Electricity Push Button Circuits - 7 Days to Die (V2.3) Addon
+# OCB Electricity Push Button Circuits - 7 Days to Die (V3.4) Addon
 
 This mod is not EAC compatible, so you need to turn EAC off!  
 Otherwise it should work on linux and also via vortex mod manager.  
@@ -24,9 +24,11 @@ need to put them in sequence, all belong to the same root trigger.
 
 ### Download and Install
 
-Simply [download here from GitHub][1] and put into your Mods folder:
+End-Users are encouraged to download my mods from [NexusMods][4].  
+Every download there helps me to buy stuff for mod development.
 
-- https://github.com/OCB7D2D/ElectricityButtonsPush/archive/master.zip
+Otherwise please use one of the [official releases][1] here.  
+Only clone or download the repo if you know what you do!
 
 ## Save compatibility
 
@@ -100,8 +102,9 @@ pause while the world is offline and resume with their saved remaining time.
 
 ## Compatibility
 
-Developed initially for version a20(b218), updated through A21.0(b324).
+Developed initially for version a20(b218), updated through V3.4.
 
 [1]: https://github.com/OCB7D2D/ElectricityButtonsPush/releases
 [2]: https://github.com/OCB7D2D/ElectricityButtonsPush/actions/workflows/ci.yml
 [3]: https://github.com/OCB7D2D/ElectricityButtonsPush/actions/workflows/ci.yml/badge.svg
+[4]: https://www.nexusmods.com/7daystodie/mods/1741

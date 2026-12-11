@@ -9,7 +9,7 @@
     // ####################################################################
     // ####################################################################
 
-    public PowerPushButton GetCurcuitRoot()
+    public PowerPushButton GetCircuitRoot()
     {
         var root = this;
         while (root.Parent is PowerPushButton parent)
@@ -19,7 +19,7 @@
 
     private bool IsInstantToggle()
     {
-        var root = GetCurcuitRoot();
+        var root = GetCircuitRoot();
         return root.triggerPowerDelay == TriggerPowerDelayTypes.Instant &&
             (root.triggerPowerDuration == TriggerPowerDurationTypes.Always ||
             root.triggerPowerDuration == TriggerPowerDurationTypes.Triggered);
@@ -33,7 +33,7 @@
         get
         {
             if (parentTriggered) return true;
-            var root = GetCurcuitRoot();
+            var root = GetCircuitRoot();
             return root.parentTriggered || (root.IsInstantToggle() ?
                 root.isTriggered : root.isActive);
         }
@@ -78,13 +78,13 @@
 
     public void Press()
     {
-        var root = GetCurcuitRoot();
+        var root = GetCircuitRoot();
         root.IsTriggered = root.IsInstantToggle() ? !root.IsTriggered : true;
     }
 
     public void ResetPushButton()
     {
-        var root = GetCurcuitRoot();
+        var root = GetCircuitRoot();
         root.restoredTimerPending = false;
         root.delayStartTime = -1f;
         root.powerTime = -1f;
@@ -122,7 +122,7 @@
         set
         {
             ResumeRestoredTimer();
-            var root = GetCurcuitRoot();
+            var root = GetCircuitRoot();
             if (IsInstantToggle())
             {
                 lastTriggered = isTriggered;
@@ -243,7 +243,7 @@
             delayStartTime = powerTime = -1f;
             isTriggered = lastTriggered = false;
         }
-        var root = GetCurcuitRoot();
+        var root = GetCircuitRoot();
         bool wasActive = root.IsActive;
         base.CachedUpdateCall();
         if (wasActive != root.IsActive) root.UpdateVisualState(root.IsActive);
@@ -259,7 +259,7 @@
         if (!lastTriggered) return;
         if (isTriggered) return;
         isActive = false;
-        var root = GetCurcuitRoot();
+        var root = GetCircuitRoot();
         root.UpdateVisualState(root.IsActive);
         HandleDisconnectChildren();
         SendHasLocalChangesToRoot();

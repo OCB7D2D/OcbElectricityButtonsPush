@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Reflection.Emit;
 
 public static class UpgradeVariantHelperPatch
@@ -43,13 +44,11 @@ public static class UpgradeVariantHelperPatch
             {
                 if (searchFirstMarker)
                 {
-                    if (codes[i].opcode == OpCodes.Call)
+                    if ((codes[i].opcode == OpCodes.Call || codes[i].opcode == OpCodes.Callvirt) &&
+                        codes[i].operand is MethodInfo method &&
+                        method.DeclaringType == typeof(ItemValue) && method.Name == "ToItemValue")
                     {
-                        // Simply compare to string representation (any better way?)
-                        if (codes[i].operand.ToString().StartsWith("ItemValue ToItemValue("))
-                        {
-                            searchFirstMarker = false;
-                        }
+                        searchFirstMarker = false;
                     }
                 }
                 else if (codes[i].opcode == OpCodes.Stloc_S)
@@ -63,7 +62,10 @@ public static class UpgradeVariantHelperPatch
                         if (codes[i + 1].opcode == op1.opcode && codes[i + 1].operand == op1.operand)
                         {
                             // Do some heuristics as we may not reference the same function call
-                            if (codes[i + 2].opcode == OpCodes.Call && codes[i + 2].operand.ToString().Contains("UpgradeVariantHelper"))
+                            if ((codes[i + 2].opcode == OpCodes.Call || codes[i + 2].opcode == OpCodes.Callvirt) &&
+                                codes[i + 2].operand is MethodInfo helperMethod &&
+                                helperMethod.DeclaringType == typeof(UpgradeVariantHelperPatch) &&
+                                helperMethod.Name == nameof(UpgradeVariantHelper))
                             {
                                 break;
                             }

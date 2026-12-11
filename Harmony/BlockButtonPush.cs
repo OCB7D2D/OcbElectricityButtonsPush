@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 using static PowerItem;
 
@@ -7,8 +9,8 @@ public class BlockButtonPush : BlockPowered
     // ####################################################################
     // ####################################################################
 
-    public static PowerItemTypes PowerItemType = (PowerItemTypes)243;
-    public static TileEntityType TileEntityType = (TileEntityType)243;
+    public static readonly PowerItemTypes PowerItemType = (PowerItemTypes)243;
+    public static readonly TileEntityType TileEntityType = (TileEntityType)243;
 
     // ####################################################################
     // Basic commands available when pressing `E` for a few seconds
@@ -28,6 +30,21 @@ public class BlockButtonPush : BlockPowered
     // ####################################################################
 
     public BlockButtonPush() => HasTileEntity = true;
+
+    private static readonly ConditionalWeakTable<Transform, Renderer[]> DecoratorRenderers =
+        new ConditionalWeakTable<Transform, Renderer[]>();
+
+    private static Renderer[] GetDecoratorRenderers(Transform transform)
+    {
+        if (DecoratorRenderers.TryGetValue(transform, out Renderer[] renderers))
+            return renderers;
+        var decorators = new List<Renderer>();
+        foreach (var renderer in transform.GetComponentsInChildren<Renderer>(true))
+            if (renderer.tag == "T_Deco") decorators.Add(renderer);
+        renderers = decorators.ToArray();
+        DecoratorRenderers.Add(transform, renderers);
+        return renderers;
+    }
 
     // ####################################################################
     // Method is only called on client side where graphics are drawn
@@ -241,11 +258,9 @@ public class BlockButtonPush : BlockPowered
         {
             // Set button color according to powered and toggle state
             Color color = powered ? toggled ? Color.green : Color.red : Color.yellow;
-            // Process all renderers in this model to apply new visual settings
-            foreach (var child in transform.GetComponentsInChildren<Renderer>())
+            // Process cached decorated renderers to apply new visual settings
+            foreach (var child in GetDecoratorRenderers(transform))
             {
-                // We only apply effect to tagger children
-                if (child.tag != "T_Deco") continue;
                 // Check and operation copied from `BlockSwitch`
                 if (child.material != child.sharedMaterial)
                     child.material = new Material(child.sharedMaterial);

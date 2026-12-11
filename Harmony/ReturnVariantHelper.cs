@@ -28,8 +28,8 @@ public static class UpgradeVariantHelperPatch
     // ####################################################################
     // ####################################################################
 
-    [HarmonyPatch(typeof(BlockPowered), "EventData_Event")]
-    public static class BlockPowered_EventData_Event
+    [HarmonyPatch(typeof(Block), "TakeItemWithTimerDone")]
+    public static class Block_TakeItemWithTimerDone
     {
 
         static IEnumerable<CodeInstruction> Transpiler

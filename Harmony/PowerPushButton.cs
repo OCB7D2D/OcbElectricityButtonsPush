@@ -1,5 +1,4 @@
-﻿using System.IO;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class PowerPushButton : PowerTrigger
 {
@@ -148,7 +147,7 @@ public class PowerPushButton : PowerTrigger
     // ####################################################################
     // ####################################################################
 
-    public override void read(BinaryReader _br, byte _version)
+    public override void read(PooledBinaryReader _br, byte _version)
     {
         base.read(_br, _version);
         if (!IsInstantToggle()) return;
@@ -156,7 +155,7 @@ public class PowerPushButton : PowerTrigger
     }
     // EO read
 
-    public override void write(BinaryWriter _bw)
+    public override void write(PooledBinaryWriter _bw)
     {
         base.write(_bw);
         if (!IsInstantToggle()) return;

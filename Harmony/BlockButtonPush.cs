@@ -36,21 +36,18 @@ public class BlockButtonPush : BlockPowered
 
     public override void OnBlockEntityTransformAfterActivated(
         WorldBase world, Vector3i position,
-        int clrIdx, BlockValue bv,
+        BlockValue bv,
         BlockEntityData ebcd)
     {
         // Base code will set `TileEntityPowered.BlockTransform` from `ebcd`
         // It will also start a coroutine to draw connected wires asynchronous
-        base.OnBlockEntityTransformAfterActivated(world, position, clrIdx, bv, ebcd);
-        if (!bv.ischild) UpdateVisualState(world, clrIdx, position, bv);
+        base.OnBlockEntityTransformAfterActivated(world, position, bv, ebcd);
+        if (!bv.ischild) UpdateVisualState(world, position, bv);
     }
 
     // ####################################################################
     // Method to create a tile entity when needed
     // E.g. on clients after block is added via server
-    // It seems none of our base classes is really calling it
-    // See our `OnBlockAdded` to see where we actually use it
-    // Note: could also just have our own method, but play along
     // ####################################################################
 
     public override TileEntityPowered CreateTileEntity(Chunk chunk)
@@ -63,6 +60,25 @@ public class BlockButtonPush : BlockPowered
     }
     // EO CreateTileEntity
 
+    public override void OnBlockAdded(WorldBase world, Chunk chunk,
+        Vector3i position, BlockValue bv, PlatformUserIdentifierAbs addedByPlayer)
+    {
+        base.OnBlockAdded(world, chunk, position, bv, addedByPlayer);
+        if (bv.ischild) return;
+        if (!(world.GetTileEntity(position) is TileEntityPoweredTrigger))
+        {
+            var te = (TileEntityButtonPush)CreateTileEntity(chunk);
+            te.SetDisableModifiedCheck(true);
+            te.localChunkPos = World.toBlock(position);
+            if (addedByPlayer != null) te.SetOwner(addedByPlayer);
+            te.InitializePowerData();
+            chunk.AddTileEntity(te);
+            te.SetDisableModifiedCheck(false);
+            if (ConnectionManager.Instance.IsServer) te.SetModified();
+        }
+        chunk.AddEntityBlockStub(new BlockEntityData(bv, position) { bNeedsTemperature = true });
+    }
+
     // ####################################################################
     // Method to return a string for anyone looking at it
     // This will be displayed as the "overlay" text for the block
@@ -70,7 +86,7 @@ public class BlockButtonPush : BlockPowered
 
     public override string GetActivationText(
         WorldBase world, BlockValue bv,
-        int clrIdx, Vector3i position,
+        Vector3i position,
         EntityAlive watcher)
     {
         // Check if we are not the master block position
@@ -80,7 +96,7 @@ public class BlockButtonPush : BlockPowered
             // Get position of the expected master block to find our TileEntity
             Vector3i parentPos = bv.Block.multiBlockPos.GetParentPos(position, bv);
             // Dispatch again to run as if watcher is lookcing at that position instead
-            return GetActivationText(world, world.GetBlock(parentPos), clrIdx, parentPos, watcher);
+            return GetActivationText(world, world.GetBlock(parentPos), parentPos, watcher);
         }
         // Return the localized label to show to focusing entity
         return Localization.Get("ocbBlockPushPowerButton");
@@ -96,13 +112,13 @@ public class BlockButtonPush : BlockPowered
 
     public override void OnBlockValueChanged(
         WorldBase world, Chunk chunk,
-        int clrIdx, Vector3i position,
+        Vector3i position,
         BlockValue old_bv, BlockValue new_bv)
     {
         // A change may also indicate that the whole block was replaced
-        base.OnBlockValueChanged(world, chunk, clrIdx, position, old_bv, new_bv);
+        base.OnBlockValueChanged(world, chunk, position, old_bv, new_bv);
         // Update visual state when server syncs to clients
-        UpdateVisualState(world, clrIdx, position, new_bv);
+        UpdateVisualState(world, position, new_bv);
     }
     // EO OnBlockValueChanged
 
@@ -113,7 +129,7 @@ public class BlockButtonPush : BlockPowered
 
     public override bool OnBlockActivated(
         string cmd, WorldBase world,
-        int clrIdx, Vector3i position,
+        Vector3i position,
         BlockValue bv, EntityPlayerLocal player)
     {
         // Check for master block
@@ -121,7 +137,7 @@ public class BlockButtonPush : BlockPowered
         {
             // Redirect command to be executed on the master block instead
             Vector3i parentPos = Block.list[bv.type].multiBlockPos.GetParentPos(position, bv);
-            return OnBlockActivated(cmd, world, clrIdx, parentPos, world.GetBlock(parentPos), player);
+            return OnBlockActivated(cmd, world, parentPos, world.GetBlock(parentPos), player);
         }
         else if (cmd == "light")
         {
@@ -140,16 +156,15 @@ public class BlockButtonPush : BlockPowered
         else if (cmd == "options")
         {
             player.AimingGun = false;
-            if (world.GetTileEntity(clrIdx, position) is TileEntityButtonPush te)
+            if (world.GetTileEntity(position) is TileEntityButtonPush te)
             {
                 te = te.GetCurcuitRoot(); // get root of circuit
-                world.GetGameManager().TELockServer(clrIdx,
-                    te.ToWorldPos(), te.entityId, player.entityId);
+                if (te != null) LockManager.Instance.LockRequestLocal(te);
             }
         }
         else if (cmd == "take")
         {
-            TakeItemWithTimer(clrIdx, position, bv, player);
+            takeItemWithTimer(position, bv, player, TakeDelay);
         }
         else {
             return false;
@@ -165,11 +180,11 @@ public class BlockButtonPush : BlockPowered
     // ####################################################################
 
     public override bool ActivateBlock(
-        WorldBase world, int clrIdx,
+        WorldBase world,
         Vector3i position, BlockValue bv,
         bool isActive, bool isPowered)
     {
-        base.ActivateBlock(world, clrIdx, position, bv, isActive, isPowered);
+        base.ActivateBlock(world, position, bv, isActive, isPowered);
         bv.meta = (byte)(bv.meta & ~(0b11));
         if (isPowered) bv.meta |= 0b1;
         if (isActive) bv.meta |= 0b10;
@@ -181,10 +196,10 @@ public class BlockButtonPush : BlockPowered
     // ####################################################################
     // ####################################################################
 
-    private Transform GetBlockEntityTransform(WorldBase world, int clrIdx, Vector3i position)
+    private Transform GetBlockEntityTransform(WorldBase world, Vector3i position)
     {
         // Check if cluster and chunk is actually loaded at the moment
-        if (!(world.ChunkClusters[clrIdx] is ChunkCluster cluster)) return null;
+        if (!(world.ChunkCache is ChunkCluster cluster)) return null;
         if (!(cluster.GetChunkFromWorldPos(position) is Chunk chunk)) return null;
         // Try to fetch the BlockEntityData's transform
         return chunk.GetBlockEntity(position)?.transform;
@@ -197,7 +212,7 @@ public class BlockButtonPush : BlockPowered
     // ####################################################################
 
     private void UpdateVisualState(
-        WorldBase world, int clrIdx,
+        WorldBase world,
         Vector3i position, BlockValue bv)
     {
         if (GameManager.IsDedicatedServer) return;
@@ -205,11 +220,11 @@ public class BlockButtonPush : BlockPowered
         bool powered = (bv.meta & 0b1) == 0b1;
         bool toggled = (bv.meta & 0b10) == 0b10;
         // Get the associated TileEntity with block
-        var te = world.GetTileEntity(clrIdx, position);
+        var te = world.GetTileEntity(position);
         // Either use cached transform from TileEntityPowered ...
         Transform transform = (te as TileEntityPowered)?.BlockTransform ??
             // ... or fetch the data directly from the cluster
-            GetBlockEntityTransform(world, clrIdx, position);
+            GetBlockEntityTransform(world, position);
 
         // Ensure model is available
         if (transform != null)
@@ -245,7 +260,7 @@ public class BlockButtonPush : BlockPowered
 
     public override BlockActivationCommand[] GetBlockActivationCommands(
         WorldBase world, BlockValue bv,
-        int clrIdx, Vector3i position,
+        Vector3i position,
         EntityAlive watcher)
     {
         // Seems to be OK to assume that watcher is the local player

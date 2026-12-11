@@ -30,6 +30,10 @@ Simply [download here from GitHub][1] and put into your Mods folder:
 
 ## Changelog
 
+### Unreleased
+
+- Update compatibility for 7 Days to Die V3.4
+
 ### Version 0.9.1
 
 - Update for 7D2D V2.3 (b9)

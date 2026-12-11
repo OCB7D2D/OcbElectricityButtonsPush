@@ -46,7 +46,7 @@ public class TileEntityButtonPush : TileEntityPoweredTrigger
         {
             var root = this;
             var world = GameManager.Instance.World;
-            while (world.GetTileEntity(0, root.GetParent())
+            while (world.GetTileEntity(root.GetParent())
                  is TileEntityButtonPush parent) root = parent;
             return root;
         }

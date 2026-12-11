@@ -36,14 +36,16 @@ public class ElectricityPushButon : IModApi
     // Patch save-file loading to instantiate our new `TileEntity`
     // ####################################################################
 
-    [HarmonyPatch(typeof(TileEntity), "Instantiate")]
+    [HarmonyPatch(typeof(TileEntity), "InstantiateFromRead")]
     public class TileEntity_Instantiate
     {
-        static bool Prefix(ref TileEntity __result, TileEntityType type, Chunk _chunk)
+        static bool Prefix(ref TileEntity __result, TileEntityType _type, Chunk _chunk,
+            PooledBinaryReader _br, StreamModeRead _eStreamMode)
         {
-            if (type == BlockButtonPush.TileEntityType)
+            if (_type == BlockButtonPush.TileEntityType)
             {
                 __result = new TileEntityButtonPush(_chunk);
+                __result.read(_br, _eStreamMode);
                 return false;
             }
             return true;
